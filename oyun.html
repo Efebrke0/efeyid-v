@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laf Atan Clicker</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Impact, sans-serif;
+            background: radial-gradient(circle, #2c3e50, #000000);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 40px;
+            border-radius: 50px;
+            border: 2px solid #e94560;
+            box-shadow: 0 0 50px rgba(233, 69, 96, 0.3);
+            backdrop-filter: blur(10px);
+            position: relative;
+        }
+
+        /* Konuşma Balonu */
+        #speech-bubble {
+            position: absolute;
+            top: -20px;
+            right: -30px;
+            background: white;
+            color: black;
+            padding: 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            max-width: 150px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            display: none; /* Başta gizli */
+            animation: popIn 0.3s ease-out;
+        }
+
+        #speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 20px;
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: white transparent;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            80% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .stats h1 { font-size: 50px; margin: 10px 0; color: #f1c40f; }
+
+        #target-img {
+            width: 250px;
+            height: 250px;
+            border-radius: 50%;
+            border: 6px solid #fff;
+            object-fit: cover;
+            transition: filter 0.3s;
+        }
+
+        .bruised { filter: hue-rotate(110deg) saturate(2); } 
+        .beaten { filter: hue-rotate(190deg) grayscale(0.5); }
+
+        .shake { animation: punch 0.1s; }
+        @keyframes punch {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.8); }
+            100% { transform: scale(1); }
+        }
+
+        .shop { margin-top: 20px; }
+        button {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:disabled { opacity: 0.5; }
+
+        .floating-txt {
+            position: absolute;
+            font-size: 30px;
+            font-weight: bold;
+            color: #ff4757;
+            pointer-events: none;
+            animation: float 0.6s ease-out forwards;
+        }
+        @keyframes float {
+            0% { opacity: 1; transform: translate(-50%, 0); }
+            100% { opacity: 0; transform: translate(-50%, -100px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="speech-bubble">Laf yok!</div>
+        
+        <div class="stats">
+            <h1 id="score">0</h1>
+            <p>VURUŞ GÜCÜ: <span id="power">1</span></p>
+        </div>
+
+        <div id="target-container" onclick="hit(event)">
+            <img id="target-img" src="karakter.jpg" alt="Hedef">
+        </div>
+
+        <div class="shop">
+            <button id="upgrade-btn" onclick="buyUpgrade()">💪 DAHA SERT VUR (Maliyet: <span id="cost">10</span>)</button>
+        </div>
+    </div>
+
+    <audio id="bg-music" loop src="https://www.soundjay.com/free-music/barn-beat-01.mp3"></audio>
+    <audio id="hit-sound" src="https://www.myinstants.com/media/sounds/punch-gaming-sound-effect.mp3"></audio>
+
+    <script>
+        let score = 0;
+        let power = 1;
+        let cost = 10;
+        let totalHits = 0;
+        let musicStarted = false;
+
+        const messages = [
+            "Ayy! Yavaş ol!",         // 10 vuruş
+            "Vur vur, işlemez!",      // 20 vuruş
+            "Morarmaya başladım sanki?", // 30 vuruş
+            "Bak anneme söylerim!",   // 40 vuruş
+            "Duruyu özledim.", // 50 vuruş
+            "Yeter artık insaf!",      // 60 vuruş
+            "Tamam abi teslim oldum!", // 70 vuruş
+            "Duruya götürün beni..." // 80+ vuruş
+        ];
+
+        function hit(e) {
+            if(!musicStarted) {
+                document.getElementById('bg-music').volume = 0.2;
+                document.getElementById('bg-music').play();
+                musicStarted = true;
+            }
+
+            score += power;
+            totalHits++;
+            
+            // Ses ve Sallanma
+            const hitSound = document.getElementById('hit-sound');
+            hitSound.currentTime = 0;
+            hitSound.play();
+            
+            const img = document.getElementById('target-img');
+            img.classList.remove('shake');
+            void img.offsetWidth;
+            img.classList.add('shake');
+
+            // --- DAYAK EFEKTİ ---
+            if(totalHits >= 70) img.className = 'beaten';
+            else if(totalHits >= 30) img.className = 'bruised';
+
+            // --- KONUŞMA SİSTEMİ (Her 10 vuruşta bir) ---
+            if(totalHits % 10 === 0) {
+                showSpeech();
+            }
+
+            // Uçan Yazı
+            const txt = document.createElement('div');
+            txt.className = 'floating-txt';
+            txt.innerText = `-${power}`;
+            txt.style.left = e.clientX + 'px';
+            txt.style.top = e.clientY + 'px';
+            document.body.appendChild(txt);
+            setTimeout(() => txt.remove(), 600);
+
+            updateUI();
+        }
+
+        function showSpeech() {
+            const bubble = document.getElementById('speech-bubble');
+            const msgIndex = Math.min(Math.floor(totalHits / 10) - 1, messages.length - 1);
+            bubble.innerText = messages[msgIndex];
+            bubble.style.display = 'block';
+            
+            // 2 saniye sonra balonu gizle
+            setTimeout(() => {
+                bubble.style.display = 'none';
+            }, 2000);
+        }
+
+        function buyUpgrade() {
+            if(score >= cost) {
+                score -= cost;
+                power++;
+                cost = Math.round(cost * 1.6);
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('score').innerText = score;
+            document.getElementById('power').innerText = power;
+            document.getElementById('cost').innerText = cost;
+            document.getElementById('upgrade-btn').disabled = score < cost;
+        }
+    </script>
+</body>
+</html>
